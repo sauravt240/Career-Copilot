@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Sparkles, RotateCcw, FileText, Briefcase, Zap } from "lucide-react";
+import { DropZone } from "./DropZone";
 
 interface InputSectionProps {
   jdText: string;
@@ -94,14 +95,24 @@ export const InputSection: React.FC<InputSectionProps> = ({
   jdText, setJdText, resumeText, setResumeText, onRunPipeline, isLoading,
 }) => {
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null);
+  const [jdFileName, setJdFileName] = useState<string | undefined>(undefined);
+  const [resumeFileName, setResumeFileName] = useState<string | undefined>(undefined);
 
   const applyPreset = (idx: number) => {
     setSelectedPreset(idx);
+    setJdFileName(undefined);
+    setResumeFileName(undefined);
     setJdText(PRESETS[idx].jd);
     setResumeText(PRESETS[idx].resume);
   };
 
-  const clearAll = () => { setSelectedPreset(null); setJdText(""); setResumeText(""); };
+  const clearAll = () => {
+    setSelectedPreset(null);
+    setJdFileName(undefined);
+    setResumeFileName(undefined);
+    setJdText("");
+    setResumeText("");
+  };
 
   const isReady = jdText.trim().length >= 20 && resumeText.trim().length >= 20;
 
@@ -169,64 +180,119 @@ export const InputSection: React.FC<InputSectionProps> = ({
 
       {/* Dual input panels */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 28 }} className="input-grid">
-        {[
-          {
-            label: "Target Job Description",
-            icon: <Briefcase size={16} color="#818cf8" />,
-            accent: "#6366f1",
-            value: jdText,
-            setter: setJdText,
-            placeholder: "Paste the target job posting here, or select a Quick Demo preset above...",
-          },
-          {
-            label: "Candidate Resume",
-            icon: <FileText size={16} color="#22d3ee" />,
-            accent: "#22d3ee",
-            value: resumeText,
-            setter: setResumeText,
-            placeholder: "Paste your resume text (work history, skills, projects) here...",
-          },
-        ].map(panel => (
-          <div
-            key={panel.label}
-            style={{
-              borderRadius: 20, padding: "22px",
-              background: "rgba(10,13,22,0.75)", backdropFilter: "blur(16px)",
-              border: "1px solid rgba(255,255,255,0.07)",
-              boxShadow: "0 8px 32px -12px rgba(0,0,0,0.6)",
-              display: "flex", flexDirection: "column", gap: 14,
-              borderTop: `2px solid ${panel.accent}55`,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div style={{
-                  padding: "6px", borderRadius: 8,
-                  background: `${panel.accent}18`,
-                }}>
-                  {panel.icon}
-                </div>
-                <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: 15, color: "#f1f5f9" }}>
-                  {panel.label}
-                </span>
+        {/* Job Description Panel */}
+        <div
+          style={{
+            borderRadius: 20, padding: "22px",
+            background: "rgba(10,13,22,0.75)", backdropFilter: "blur(16px)",
+            border: "1px solid rgba(255,255,255,0.07)",
+            boxShadow: "0 8px 32px -12px rgba(0,0,0,0.6)",
+            display: "flex", flexDirection: "column", gap: 14,
+            borderTop: "2px solid rgba(99, 102, 241, 0.6)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ padding: "6px", borderRadius: 8, background: "rgba(99, 102, 241, 0.15)" }}>
+                <Briefcase size={16} color="#818cf8" />
               </div>
-              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: "#475569" }}>
-                {panel.value.length} chars
+              <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: 15, color: "#f1f5f9" }}>
+                Target Job Description
               </span>
             </div>
-            <textarea
-              rows={13}
-              value={panel.value}
-              onChange={e => panel.setter(e.target.value)}
-              placeholder={panel.placeholder}
-              className="input-glass"
-              style={{
-                width: "100%", borderRadius: 12, padding: "14px 16px",
-                fontSize: 12.5, lineHeight: 1.75, minHeight: 280,
-              }}
-            />
+            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: "#475569" }}>
+              {jdText.length} chars
+            </span>
           </div>
-        ))}
+
+          {/* Interactive DropZone for JD */}
+          <DropZone
+            label="Job Description"
+            accentColor="#818cf8"
+            currentFileName={jdFileName}
+            disabled={isLoading}
+            onFileParsed={(text, fileName) => {
+              setJdText(text);
+              setJdFileName(fileName);
+              setSelectedPreset(null);
+            }}
+            onClearFile={() => {
+              setJdFileName(undefined);
+            }}
+          />
+
+          <textarea
+            rows={10}
+            value={jdText}
+            onChange={e => {
+              setJdText(e.target.value);
+              if (selectedPreset !== null) setSelectedPreset(null);
+            }}
+            placeholder="Paste the target job posting here, drop a file above, or select a Quick Demo preset..."
+            className="input-glass"
+            style={{
+              width: "100%", borderRadius: 12, padding: "14px 16px",
+              fontSize: 12.5, lineHeight: 1.75, minHeight: 220,
+            }}
+          />
+        </div>
+
+        {/* Candidate Resume Panel */}
+        <div
+          style={{
+            borderRadius: 20, padding: "22px",
+            background: "rgba(10,13,22,0.75)", backdropFilter: "blur(16px)",
+            border: "1px solid rgba(255,255,255,0.07)",
+            boxShadow: "0 8px 32px -12px rgba(0,0,0,0.6)",
+            display: "flex", flexDirection: "column", gap: 14,
+            borderTop: "2px solid rgba(34, 211, 238, 0.6)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ padding: "6px", borderRadius: 8, background: "rgba(34, 211, 238, 0.15)" }}>
+                <FileText size={16} color="#22d3ee" />
+              </div>
+              <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: 15, color: "#f1f5f9" }}>
+                Candidate Resume
+              </span>
+            </div>
+            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: "#475569" }}>
+              {resumeText.length} chars
+            </span>
+          </div>
+
+          {/* Interactive DropZone for Resume */}
+          <DropZone
+            label="Resume"
+            accentColor="#22d3ee"
+            currentFileName={resumeFileName}
+            disabled={isLoading}
+            onFileParsed={(text, fileName) => {
+              setResumeText(text);
+              setResumeFileName(fileName);
+              setSelectedPreset(null);
+            }}
+            onClearFile={() => {
+              setResumeFileName(undefined);
+            }}
+          />
+
+          <textarea
+            rows={10}
+            value={resumeText}
+            onChange={e => {
+              setResumeText(e.target.value);
+              if (selectedPreset !== null) setSelectedPreset(null);
+            }}
+            placeholder="Paste your resume text here, drop your PDF/DOCX/TXT file above..."
+            className="input-glass"
+            style={{
+              width: "100%", borderRadius: 12, padding: "14px 16px",
+              fontSize: 12.5, lineHeight: 1.75, minHeight: 220,
+            }}
+          />
+        </div>
       </div>
 
       {/* CTA Button */}

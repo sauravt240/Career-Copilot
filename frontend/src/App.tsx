@@ -170,7 +170,7 @@ export default function App() {
             How Career Copilot Works
           </h2>
           <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 15, color: "#64748b", marginTop: 12, lineHeight: 1.7 }}>
-            Four specialized agents coordinated by the ARIA Orchestrator pass structured JSON across a validated pipeline, persisting every run's state to SQLite.
+            Four specialized agents coordinated by the AURA Orchestrator pass structured JSON across a validated pipeline, persisting every run's state to SQLite.
           </p>
         </div>
 

@@ -532,3 +532,94 @@ html.lenis body {
 .card-accent-cyan {
   border-top: 2px solid rgba(34, 211, 238, 0.6);
 }
+
+/* ─────────────────────────────────────────────
+   INTERACTIVE DROPZONE & UPLOAD ANIMATIONS
+───────────────────────────────────────────── */
+.interactive-dropzone {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.25s ease,
+              border-color 0.25s ease,
+              background-color 0.25s ease;
+}
+
+.interactive-dropzone:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background-color: rgba(20, 27, 45, 0.65) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px -4px rgba(0, 0, 0, 0.4);
+}
+
+.interactive-dropzone.drag-over {
+  transform: scale(1.015) translateY(-2px);
+  border-style: dashed;
+  animation: dropzonePulseBorder 2s infinite alternate ease-in-out;
+}
+
+@keyframes dropzoneFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.dropzone-icon-float {
+  animation: dropzoneFloat 3s ease-in-out infinite;
+}
+
+@keyframes dropzoneBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1.1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.15);
+  }
+}
+
+.dropzone-icon-bounce {
+  animation: dropzoneBounce 1s ease-in-out infinite;
+}
+
+@keyframes dropzonePopIn {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.dropzone-pop-in {
+  animation: dropzonePopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes dropzoneShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes dropzonePulseBorder {
+  0% {
+    box-shadow: 0 0 12px rgba(99, 102, 241, 0.25);
+  }
+  100% {
+    box-shadow: 0 0 28px rgba(34, 211, 238, 0.45);
+  }
+}
+
+@keyframes dropzoneShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}

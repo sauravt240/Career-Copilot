@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { useTypewriter } from "../hooks/useTypewriter";
-import { AriaEntity } from "./AriaEntity";
+import { AuraEntity } from "./AuraEntity";
 import { Play, BookOpen } from "lucide-react";
 import gsap from "gsap";
 
@@ -66,9 +66,9 @@ export const Hero: React.FC<HeroProps> = ({ onStartPipeline, onHowItWorks, isPro
       {/* Content */}
       <div style={{ maxWidth: 900, width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 28, position: "relative", zIndex: 1 }}>
 
-        {/* ARIA Badge */}
+        {/* AURA Badge */}
         <div ref={badgeRef}>
-          <AriaEntity isProcessing={isProcessing} />
+          <AuraEntity isProcessing={isProcessing} />
         </div>
 
         {/* Blurred intro label */}

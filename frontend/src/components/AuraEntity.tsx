@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 
-interface AriaEntityProps {
+interface AuraEntityProps {
   statusText?: string;
   isProcessing?: boolean;
 }
 
-export const AriaEntity: React.FC<AriaEntityProps> = ({
-  statusText = "ARIA Orchestrator Online",
+export const AuraEntity: React.FC<AuraEntityProps> = ({
+  statusText = "AURA Orchestrator Online",
   isProcessing = false,
 }) => {
   const orbRef = useRef<HTMLDivElement>(null);
@@ -89,7 +89,7 @@ export const AriaEntity: React.FC<AriaEntityProps> = ({
         boxShadow: "0 4px 24px -8px rgba(99,102,241,0.3), inset 0 1px 0 rgba(255,255,255,0.06)",
       }}
     >
-      {/* ARIA Orb */}
+      {/* AURA Orb */}
       <div style={{ position: "relative", width: 36, height: 36 }}>
         {/* Glow aura */}
         <div
@@ -135,7 +135,7 @@ export const AriaEntity: React.FC<AriaEntityProps> = ({
             background: "linear-gradient(90deg, #a5b4fc, #67e8f9)",
             WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
           }}>
-            ARIA
+            AURA
           </span>
           <span style={{
             width: 6, height: 6, borderRadius: "50%",

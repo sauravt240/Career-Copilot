@@ -16,7 +16,7 @@ The system is decomposed into 4 specialized single-purpose agent modules coordin
                   └──────────────────┬──────────────────┘
                                      │
                     ┌────────────────▼────────────────┐
-                    │      ARIA Orchestrator Agent    │
+                    │      AURA Orchestrator Agent    │
                     └────────────────┬────────────────┘
                                      │
          ┌───────────────────────────┼───────────────────────────┐
@@ -108,7 +108,7 @@ Frontend will be live at: `http://localhost:5173`.
 
 ## 🎯 Key Features
 
-- **Interactive ARIA Entity:** Cursor-reactive orchestrator entity tracking mouse velocity and delta with smooth settling and gradient shifts.
+- **Interactive AURA Entity:** Cursor-reactive orchestrator entity tracking mouse velocity and delta with smooth settling and gradient shifts.
 - **Typewriter Headline:** Custom `useTypewriter` hook with `step-end` blinking cursor.
 - **Live Pipeline Stepper:** GSAP-animated horizontal and vertical progress indicators showing agent status, execution times, and transitions.
 - **Glassmorphism Results Cards:** Collapsible panels with before/after bullet comparison, single-click copy buttons, and candidate talking points.
