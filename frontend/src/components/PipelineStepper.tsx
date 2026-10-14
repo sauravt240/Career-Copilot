@@ -1,6 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import { Check, Loader2, AlertCircle } from "lucide-react";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+gsap.registerPlugin(ScrollTrigger);
 
 export type StageStatus = "idle" | "running" | "completed" | "error";
 
@@ -26,6 +29,27 @@ const stageColors = {
 
 export const PipelineStepper: React.FC<PipelineStepperProps> = ({ stages }) => {
   const refs = useRef<(HTMLDivElement | null)[]>([]);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      const stageEls = refs.current.filter(Boolean);
+      if (stageEls.length && containerRef.current) {
+        gsap.from(stageEls, {
+          opacity: 0,
+          y: 28,
+          duration: 0.7,
+          stagger: 0.1,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: containerRef.current,
+            start: "top 85%",
+          },
+        });
+      }
+    });
+    return () => ctx.revert();
+  }, []);
 
   useEffect(() => {
     stages.forEach((stage, idx) => {
@@ -39,9 +63,13 @@ export const PipelineStepper: React.FC<PipelineStepperProps> = ({ stages }) => {
   return (
     <>
       {/* Desktop: Horizontal 4-col */}
-      <div style={{
-        display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16,
-      }} className="stepper-desktop">
+      <div
+        ref={containerRef}
+        style={{
+          display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16,
+        }}
+        className="stepper-desktop"
+      >
         {stages.map((stage, idx) => {
           const c = stageColors[stage.status];
           const Icon = stage.icon;

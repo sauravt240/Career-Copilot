@@ -1,6 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Sparkles, RotateCcw, FileText, Briefcase, Zap } from "lucide-react";
 import { DropZone } from "./DropZone";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface InputSectionProps {
   jdText: string;
@@ -98,6 +102,73 @@ export const InputSection: React.FC<InputSectionProps> = ({
   const [jdFileName, setJdFileName] = useState<string | undefined>(undefined);
   const [resumeFileName, setResumeFileName] = useState<string | undefined>(undefined);
 
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const presetBarRef = useRef<HTMLDivElement>(null);
+  const jdCardRef = useRef<HTMLDivElement>(null);
+  const resumeCardRef = useRef<HTMLDivElement>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      if (presetBarRef.current && sectionRef.current) {
+        gsap.from(presetBarRef.current, {
+          opacity: 0,
+          y: -20,
+          duration: 0.7,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top 85%",
+          },
+        });
+      }
+
+      if (jdCardRef.current && sectionRef.current) {
+        gsap.from(jdCardRef.current, {
+          opacity: 0,
+          x: -36,
+          y: 20,
+          duration: 0.85,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top 80%",
+          },
+        });
+      }
+
+      if (resumeCardRef.current && sectionRef.current) {
+        gsap.from(resumeCardRef.current, {
+          opacity: 0,
+          x: 36,
+          y: 20,
+          duration: 0.85,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top 80%",
+          },
+        });
+      }
+
+      if (ctaRef.current && sectionRef.current) {
+        gsap.from(ctaRef.current, {
+          opacity: 0,
+          scale: 0.88,
+          y: 15,
+          duration: 0.7,
+          ease: "back.out(1.7)",
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: "top 75%",
+          },
+        });
+      }
+    });
+
+    return () => ctx.revert();
+  }, []);
+
   const applyPreset = (idx: number) => {
     setSelectedPreset(idx);
     setJdFileName(undefined);
@@ -117,16 +188,19 @@ export const InputSection: React.FC<InputSectionProps> = ({
   const isReady = jdText.trim().length >= 20 && resumeText.trim().length >= 20;
 
   return (
-    <div id="pipeline" style={{ ...sectionStyle, scrollMarginTop: 88 }}>
+    <div id="pipeline" ref={sectionRef} style={{ ...sectionStyle, scrollMarginTop: 88, perspective: 1200 }}>
 
       {/* Quick preset bar */}
-      <div style={{
-        display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
-        gap: 12, marginBottom: 20, padding: "14px 20px", borderRadius: 16,
-        background: "rgba(12,15,26,0.65)", backdropFilter: "blur(20px)",
-        border: "1px solid rgba(255,255,255,0.07)",
-        boxShadow: "0 4px 24px -8px rgba(0,0,0,0.5)",
-      }}>
+      <div
+        ref={presetBarRef}
+        style={{
+          display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
+          gap: 12, marginBottom: 20, padding: "14px 20px", borderRadius: 16,
+          background: "rgba(12,15,26,0.65)", backdropFilter: "blur(20px)",
+          border: "1px solid rgba(255,255,255,0.07)",
+          boxShadow: "0 4px 24px -8px rgba(0,0,0,0.5)",
+        }}
+      >
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Zap size={14} color="#22d3ee" />
           <span style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 600, fontSize: 13.5, color: "#e2e8f0" }}>
@@ -182,6 +256,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 28 }} className="input-grid">
         {/* Job Description Panel */}
         <div
+          ref={jdCardRef}
           style={{
             borderRadius: 20, padding: "22px",
             background: "rgba(10,13,22,0.75)", backdropFilter: "blur(16px)",
@@ -189,6 +264,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
             boxShadow: "0 8px 32px -12px rgba(0,0,0,0.6)",
             display: "flex", flexDirection: "column", gap: 14,
             borderTop: "2px solid rgba(99, 102, 241, 0.6)",
+            transition: "border-color 0.25s, box-shadow 0.25s",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -239,6 +315,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
 
         {/* Candidate Resume Panel */}
         <div
+          ref={resumeCardRef}
           style={{
             borderRadius: 20, padding: "22px",
             background: "rgba(10,13,22,0.75)", backdropFilter: "blur(16px)",
@@ -246,6 +323,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
             boxShadow: "0 8px 32px -12px rgba(0,0,0,0.6)",
             display: "flex", flexDirection: "column", gap: 14,
             borderTop: "2px solid rgba(34, 211, 238, 0.6)",
+            transition: "border-color 0.25s, box-shadow 0.25s",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -296,7 +374,7 @@ export const InputSection: React.FC<InputSectionProps> = ({
       </div>
 
       {/* CTA Button */}
-      <div style={{ display: "flex", justifyContent: "center" }}>
+      <div ref={ctaRef} style={{ display: "flex", justifyContent: "center" }}>
         <button
           onClick={onRunPipeline}
           disabled={!isReady || isLoading}

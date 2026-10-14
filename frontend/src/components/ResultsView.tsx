@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import gsap from "gsap";
 import {
   ChevronDown, ChevronUp, CheckCircle2, AlertCircle,
   Copy, Check, Award, Sparkles, FileCheck, MessageSquare,
@@ -48,6 +49,22 @@ const cardHeader = (isOpen: boolean, accent: string, label: string, title: strin
 export const ResultsView: React.FC<ResultsViewProps> = ({ runData }) => {
   const [open, setOpen] = useState({ jd: true, match: true, tailor: true, interview: true });
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      if (containerRef.current) {
+        gsap.from(containerRef.current.children, {
+          opacity: 0,
+          y: 35,
+          duration: 0.7,
+          stagger: 0.1,
+          ease: "power3.out",
+        });
+      }
+    });
+    return () => ctx.revert();
+  }, [runData.id]);
 
   const toggle = (k: keyof typeof open) => setOpen(prev => ({ ...prev, [k]: !prev[k] }));
 
@@ -61,7 +78,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ runData }) => {
   const score = match?.match_score ?? 0;
 
   return (
-    <div style={sectionWrap}>
+    <div ref={containerRef} style={sectionWrap}>
 
       {/* ─── Summary Banner ─── */}
       <div style={{
