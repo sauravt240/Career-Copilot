@@ -1,6 +1,6 @@
 import type { PipelineRun, RunHistoryItem, JDAnalysis, MatchResult, TailoredResume, InterviewPrep } from "./types";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8010").replace(/\/$/, "");
 
 async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
