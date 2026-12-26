@@ -16,7 +16,8 @@ def analyze_job_description(jd_text: str) -> Dict[str, Any]:
 
     system_prompt = (
         "You are the JD Analysis Agent in Career Copilot. "
-        "Analyze the job description and return ONLY a JSON object with these fields:\n"
+        "Analyze the job description and return ONLY a JSON object with these fields "
+        "(include ONLY technical skills, tools, and domain competencies—never locations, cities, job types like Full-time/Remote, or title words like Intern/Developer):\n"
         '{"role_title": string, "seniority_level": string, "required_skills": [string], '
         '"nice_to_have_skills": [string], "key_responsibilities": [string], "keywords": [string]}'
     )
