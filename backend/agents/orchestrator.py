@@ -1,7 +1,9 @@
 import time
 import uuid
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from typing import Dict, Any
+from typing import Dict, Any, Callable, Optional
 
 from agents.jd_agent import analyze_job_description
 from agents.matching_agent import match_resume_to_jd
@@ -11,24 +13,38 @@ from database import save_run
 
 class Orchestrator:
     @staticmethod
-    def run(jd_text: str, resume_text: str) -> Dict[str, Any]:
+    def run(
+        jd_text: str,
+        resume_text: str,
+        on_event: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> Dict[str, Any]:
         run_id = str(uuid.uuid4())
         timeline = []
         stage_times: Dict[str, float] = {}
         stage_errors: Dict[str, str] = {}
+        lock = threading.Lock()
+
+        def emit(event: Dict[str, Any]) -> None:
+            if on_event:
+                on_event(event)
 
         def run_stage(name: str, fn):
+            emit({"type": "stage", "stage": name, "status": "running"})
             t0 = time.time()
             try:
                 result = fn()
                 ms = round((time.time() - t0) * 1000, 1)
-                timeline.append({"stage": name, "status": "success", "duration_ms": ms})
-                stage_times[name] = ms
+                with lock:
+                    timeline.append({"stage": name, "status": "success", "duration_ms": ms})
+                    stage_times[name] = ms
+                emit({"type": "stage", "stage": name, "status": "completed", "duration_ms": ms, "data": result})
                 return result
             except Exception as exc:
                 ms = round((time.time() - t0) * 1000, 1)
-                timeline.append({"stage": name, "status": "failed", "duration_ms": ms, "error": str(exc)})
-                stage_errors[name] = str(exc)
+                with lock:
+                    timeline.append({"stage": name, "status": "failed", "duration_ms": ms, "error": str(exc)})
+                    stage_errors[name] = str(exc)
+                emit({"type": "stage", "stage": name, "status": "error", "duration_ms": ms, "error": str(exc)})
                 return None
 
         record: Dict[str, Any] = {
@@ -39,6 +55,7 @@ class Orchestrator:
             "status": "in_progress",
             "error": None,
         }
+        emit({"type": "start", "id": run_id, "created_at": record["created_at"]})
 
         jd_analysis = run_stage("jd_analysis", lambda: analyze_job_description(jd_text))
         record["jd_analysis"] = jd_analysis
@@ -54,20 +71,18 @@ class Orchestrator:
         record["match_result"] = match_result
         record["match_score"] = (match_result or {}).get("match_score", 0.0)
 
-        # Stages 3 & 4 are independent of each other — run sequentially but don't let either kill the other
-        tailored = None
+        # Stages 3 & 4 are independent — run concurrently to cut wall-clock latency
+        tailored, interview = None, None
         if jd_analysis:
             gap = match_result or {}
-            tailored = run_stage("resume_tailoring", lambda: tailor_resume(resume_text, jd_analysis, gap))
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                f_tailor = pool.submit(run_stage, "resume_tailoring", lambda: tailor_resume(resume_text, jd_analysis, gap))
+                f_interview = pool.submit(run_stage, "interview_prep", lambda: generate_interview_prep(jd_analysis, resume_text))
+                tailored, interview = f_tailor.result(), f_interview.result()
         else:
             stage_errors["resume_tailoring"] = "Skipped: JD analysis failed"
-        record["tailored_resume"] = tailored
-
-        interview = None
-        if jd_analysis:
-            interview = run_stage("interview_prep", lambda: generate_interview_prep(jd_analysis, resume_text))
-        else:
             stage_errors["interview_prep"] = "Skipped: JD analysis failed"
+        record["tailored_resume"] = tailored
         record["interview_prep"] = interview
 
         any_success = any(e["status"] == "success" for e in timeline)
@@ -78,4 +93,5 @@ class Orchestrator:
         record["stage_errors"] = stage_errors
 
         save_run(record)
+        emit({"type": "done", "run": record})
         return record

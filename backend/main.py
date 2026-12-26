@@ -1,8 +1,12 @@
 import sys
 import os
+import json
+import queue
+import threading
 from typing import Dict, Any, List, Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 # Add current directory to path
@@ -101,6 +105,28 @@ def endpoint_run_pipeline(req: RunPipelineRequest):
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Pipeline error: {str(e)}")
+
+@app.post("/run-pipeline-stream")
+def endpoint_run_pipeline_stream(req: RunPipelineRequest):
+    q: queue.Queue = queue.Queue()
+    def worker():
+        try:
+            Orchestrator.run(req.jd_text, req.resume_text, on_event=q.put)
+        except Exception as e:
+            q.put({"type": "error", "error": str(e)})
+        finally:
+            q.put(None)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+    def gen():
+        while True:
+            item = q.get()
+            if item is None:
+                break
+            yield json.dumps(item) + "\n"
+
+    return StreamingResponse(gen(), media_type="application/x-ndjson")
 
 @app.get("/history")
 def endpoint_get_history():

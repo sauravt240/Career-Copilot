@@ -120,29 +120,50 @@ export default function App() {
     if (!jdText.trim() || !resumeText.trim()) return;
     setIsLoading(true);
     setErrorMessage(null);
-    setPipelineRun(null);
+    setPipelineRun({
+      id: "streaming",
+      created_at: new Date().toISOString(),
+      jd_text: jdText,
+      resume_text: resumeText,
+      status: "in_progress",
+    });
     setStages(prev => prev.map(s => ({ ...s, status: "idle", durationMs: undefined })));
     if (stepperRef.current && lenisRef.current) lenisRef.current.scrollTo(stepperRef.current, { offset: -80 });
 
-    setStages(prev => [{ ...prev[0], status: "running" }, prev[1], prev[2], prev[3]]);
+    const stageField: Record<string, keyof PipelineRun> = {
+      jd_analysis: "jd_analysis",
+      resume_matching: "match_result",
+      resume_tailoring: "tailored_resume",
+      interview_prep: "interview_prep",
+    };
 
     try {
-      const runPromise = api.runPipeline(jdText, resumeText);
-      setTimeout(() => setStages(prev => [{ ...prev[0], status: "completed" }, { ...prev[1], status: "running" }, prev[2], prev[3]]), 450);
-      setTimeout(() => setStages(prev => [prev[0], { ...prev[1], status: "completed" }, { ...prev[2], status: "running" }, prev[3]]), 850);
-      setTimeout(() => setStages(prev => [prev[0], prev[1], { ...prev[2], status: "completed" }, { ...prev[3], status: "running" }]), 1250);
-
-      const result = await runPromise;
-      const t = result.stage_times || {};
-      setStages(prev => [
-        { ...prev[0], status: "completed", durationMs: t["jd_analysis"] || 120 },
-        { ...prev[1], status: "completed", durationMs: t["resume_matching"] || 210 },
-        { ...prev[2], status: "completed", durationMs: t["resume_tailoring"] || 340 },
-        { ...prev[3], status: "completed", durationMs: t["interview_prep"] || 280 },
-      ]);
-      setPipelineRun(result);
+      await api.runPipelineStream(jdText, resumeText, (ev) => {
+        if (ev.type === "start" && ev.id) {
+          setPipelineRun(prev => prev ? { ...prev, id: ev.id!, created_at: ev.created_at || prev.created_at } : prev);
+        } else if (ev.type === "stage" && ev.stage) {
+          setStages(prev => prev.map(s => s.id === ev.stage
+            ? { ...s, status: ev.status || s.status, durationMs: ev.duration_ms ?? s.durationMs }
+            : s
+          ));
+          if (ev.status === "completed" && ev.data) {
+            const field = stageField[ev.stage];
+            setPipelineRun(prev => {
+              if (!prev) return prev;
+              const next: PipelineRun = { ...prev, [field]: ev.data };
+              if (ev.stage === "jd_analysis") next.role_title = ev.data.role_title;
+              if (ev.stage === "resume_matching") next.match_score = ev.data.match_score;
+              return next;
+            });
+          }
+        } else if (ev.type === "done" && ev.run) {
+          setPipelineRun(ev.run);
+        } else if (ev.type === "error") {
+          throw new Error(ev.error || "Pipeline execution failed.");
+        }
+      });
     } catch (err: any) {
-      setErrorMessage(err.message || "Pipeline failed. Ensure the FastAPI backend is running on port 8000.");
+      setErrorMessage(err.message || "Pipeline failed. Ensure the FastAPI backend is running on port 8010.");
       setStages(prev => prev.map(s => s.status === "running" ? { ...s, status: "error" } : s));
     } finally {
       setIsLoading(false);
@@ -228,8 +249,8 @@ export default function App() {
               </span>
             </div>
             {pipelineRun && (
-              <span style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5, color: "#10b981" }}>
-                <CheckCircle size={13} /> Complete
+              <span style={{ display: "flex", alignItems: "center", gap: 6, fontFamily: "'JetBrains Mono', monospace", fontSize: 11.5, color: pipelineRun.status === "in_progress" ? "#22d3ee" : "#10b981" }}>
+                <CheckCircle size={13} /> {pipelineRun.status === "in_progress" ? "Streaming Live..." : "Complete"}
               </span>
             )}
           </div>

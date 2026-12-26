@@ -25,6 +25,18 @@ async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
   }
 }
 
+export interface PipelineStreamEvent {
+  type: "start" | "stage" | "done" | "error";
+  id?: string;
+  created_at?: string;
+  stage?: string;
+  status?: "running" | "completed" | "error";
+  duration_ms?: number;
+  data?: any;
+  run?: PipelineRun;
+  error?: string;
+}
+
 export const api = {
   getHealth: () => request<{ status: string; active_llm_provider: string }>("/health"),
 
@@ -57,6 +69,31 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ jd_text, resume_text }),
     }),
+
+  runPipelineStream: async (jd_text: string, resume_text: string, onEvent: (ev: PipelineStreamEvent) => void): Promise<void> => {
+    const res = await fetch(`${API_BASE}/run-pipeline-stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jd_text, resume_text }),
+    });
+    if (!res.ok || !res.body) {
+      throw new Error((await res.json().catch(() => ({}))).detail || `Server error: ${res.status}`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
+      for (const line of lines) {
+        if (line.trim()) onEvent(JSON.parse(line));
+      }
+    }
+    if (buf.trim()) onEvent(JSON.parse(buf));
+  },
 
   getHistory: () => request<RunHistoryItem[]>("/history"),
 
