@@ -3,9 +3,34 @@ import gsap from "gsap";
 import {
   ChevronDown, ChevronUp, CheckCircle2, AlertCircle,
   Copy, Check, Award, Sparkles, FileCheck, MessageSquare,
-  ArrowRight, Layers, HelpCircle, Briefcase,
+  ArrowRight, Layers, HelpCircle, Briefcase, Download, RefreshCw, Wand2,
 } from "lucide-react";
+import { api } from "../api";
 import type { PipelineRun } from "../types";
+
+function appendSkills(cv: string, items: string[]): string {
+  const missing = items.filter(s => !cv.toLowerCase().includes(s.toLowerCase()));
+  if (!missing.length) return cv;
+  return /^skills\s*:/im.test(cv)
+    ? cv.replace(/^(skills\s*:[^\n]*)/im, `$1, ${missing.join(", ")}`)
+    : `${cv.trimEnd()}\n\nSkills: ${missing.join(", ")}`;
+}
+
+function buildImprovedCV(runData: PipelineRun): string {
+  let cv = runData.resume_text || "";
+  const t = runData.tailored_resume;
+  if (!t) return cv;
+
+  for (const b of t.bullet_improvements || []) {
+    const orig = b.original.replace(/^[-•*]\s*/, "").trim();
+    if (!orig) continue;
+    const re = new RegExp(`^([ \\t]*[-•*]?[ \\t]*)${orig.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.?[ \\t]*$`, "mi");
+    cv = re.test(cv) ? cv.replace(re, `$1${b.improved}`) : cv;
+  }
+
+  cv = appendSkills(cv, t.tailored_skills_section || []);
+  return t.tailored_summary && !/summary\s*:/i.test(cv) ? `Summary: ${t.tailored_summary}\n\n${cv.trimStart()}` : cv;
+}
 
 interface ResultsViewProps { runData: PipelineRun; }
 
@@ -47,9 +72,17 @@ const cardHeader = (isOpen: boolean, accent: string, label: string, title: strin
 );
 
 export const ResultsView: React.FC<ResultsViewProps> = ({ runData }) => {
-  const [open, setOpen] = useState({ jd: true, match: true, tailor: true, interview: true });
+  const [open, setOpen] = useState({ jd: true, match: true, tailor: true, builder: true, interview: true });
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [rescoring, setRescoring] = useState(false);
+  const [draft, setDraft] = useState<{ key: string; cv: string; score: number | null }>({ key: "", cv: "", score: null });
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const draftKey = `${runData.id}-${runData.tailored_resume ? 1 : 0}`;
+  const cvDraft = draft.key === draftKey ? draft.cv : (runData.tailored_resume ? buildImprovedCV(runData) : "");
+  const reScore = draft.key === draftKey ? draft.score : null;
+  const setCvDraft = (fn: string | ((prev: string) => string)) =>
+    setDraft(d => ({ key: draftKey, cv: typeof fn === "function" ? fn(d.key === draftKey ? d.cv : cvDraft) : fn, score: d.key === draftKey ? d.score : null }));
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -77,6 +110,26 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ runData }) => {
   const { jd_analysis: jd, match_result: match, tailored_resume: tailor, interview_prep: interview } = runData;
   const score = match?.match_score ?? 0;
 
+  const handleRescore = async () => {
+    if (!jd || !cvDraft.trim()) return;
+    setRescoring(true);
+    try {
+      const nextScore = (await api.matchResume(jd, cvDraft)).match_score;
+      setDraft({ key: draftKey, cv: cvDraft, score: nextScore });
+    } finally {
+      setRescoring(false);
+    }
+  };
+
+  const handleDownloadCV = () => {
+    const blob = new Blob([cvDraft], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(jd?.role_title || "tailored-resume").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   return (
     <div ref={containerRef} style={sectionWrap}>
 
@@ -100,9 +153,13 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ runData }) => {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
               <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.15em", color: "#22d3ee" }}>
-                Pipeline Complete
+                {runData.status === "in_progress" ? "Streaming Live Results" : "Pipeline Complete"}
               </span>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10b981", boxShadow: "0 0 8px #10b981" }} />
+              <span style={{
+                width: 6, height: 6, borderRadius: "50%",
+                background: runData.status === "in_progress" ? "#22d3ee" : "#10b981",
+                boxShadow: runData.status === "in_progress" ? "0 0 8px #22d3ee" : "0 0 8px #10b981",
+              }} />
             </div>
             <h2 style={{
               fontFamily: "'Outfit', sans-serif", fontWeight: 900,
@@ -131,7 +188,7 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ runData }) => {
               background: "linear-gradient(135deg, #67e8f9, #818cf8, #6ee7b7)",
               WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
             }}>
-              {score}%
+              {match ? `${score}%` : "..."}
             </div>
           </div>
           {/* SVG ring */}
@@ -349,6 +406,103 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ runData }) => {
                     </p>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── ATS Resume Builder ─── */}
+      {tailor && (
+        <div style={{ ...glass, borderRadius: 20, overflow: "hidden", borderTop: "2px solid rgba(34,211,238,0.55)" }}>
+          <div onClick={() => toggle("builder")}>
+            {cardHeader(open.builder, "#22d3ee", "ATS Resume Builder", "Improved CV Draft (Rephrased & Keyword-Aligned)",
+              <Wand2 size={18} color="#22d3ee" />)}
+          </div>
+          {open.builder && (
+            <div style={{ padding: "0 24px 24px", borderTop: "1px solid rgba(255,255,255,0.05)", marginTop: 4, display: "flex", flexDirection: "column", gap: 14 }}>
+              {(match?.missing_skills?.length ?? 0) > 0 && (
+                <div>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.1em", color: "#94a3b8", display: "block", marginBottom: 8 }}>
+                    Click to add genuine JD keywords to your CV:
+                  </span>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {match!.missing_skills.map(kw => {
+                      const added = cvDraft.toLowerCase().includes(kw.toLowerCase());
+                      return (
+                        <button
+                          key={kw}
+                          onClick={() => setCvDraft(prev => appendSkills(prev, [kw]))}
+                          disabled={added}
+                          style={{
+                            padding: "4px 10px", borderRadius: 9999, cursor: added ? "default" : "pointer",
+                            fontFamily: "'JetBrains Mono', monospace", fontSize: 11,
+                            background: added ? "rgba(16,185,129,0.12)" : "rgba(245,158,11,0.12)",
+                            border: `1px solid ${added ? "rgba(16,185,129,0.3)" : "rgba(245,158,11,0.3)"}`,
+                            color: added ? "#6ee7b7" : "#fcd34d",
+                          }}
+                        >
+                          {added ? `✓ ${kw}` : `+ ${kw}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <textarea
+                value={cvDraft}
+                onChange={e => setCvDraft(e.target.value)}
+                rows={14}
+                style={{
+                  width: "100%", borderRadius: 12, padding: "14px 16px", resize: "vertical",
+                  background: "rgba(5,7,14,0.88)", border: "1px solid rgba(255,255,255,0.1)",
+                  color: "#e2e8f0", fontFamily: "'JetBrains Mono', monospace", fontSize: 12.5, lineHeight: 1.65,
+                }}
+              />
+
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <button
+                    onClick={handleRescore}
+                    disabled={rescoring || !jd}
+                    style={{
+                      display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 10,
+                      background: "rgba(34,211,238,0.14)", border: "1px solid rgba(34,211,238,0.35)",
+                      color: "#67e8f9", cursor: "pointer", fontFamily: "'Inter', sans-serif", fontSize: 12.5, fontWeight: 600,
+                    }}
+                  >
+                    <RefreshCw size={13} /> {rescoring ? "Scoring..." : "Recalculate Match"}
+                  </button>
+                  {reScore !== null && (
+                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: reScore >= score ? "#6ee7b7" : "#fcd34d" }}>
+                      New Match: {reScore}% ({reScore >= score ? "+" : ""}{(reScore - score).toFixed(1)}%)
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    onClick={() => copyBullet(cvDraft, -1)}
+                    style={{
+                      display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 10,
+                      background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)",
+                      color: copiedIdx === -1 ? "#6ee7b7" : "#cbd5e1", cursor: "pointer", fontFamily: "'Inter', sans-serif", fontSize: 12.5,
+                    }}
+                  >
+                    {copiedIdx === -1 ? <><Check size={13} /> Copied CV</> : <><Copy size={13} /> Copy CV</>}
+                  </button>
+                  <button
+                    onClick={handleDownloadCV}
+                    style={{
+                      display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 10,
+                      background: "linear-gradient(135deg, #6366f1, #22d3ee)", border: "none",
+                      color: "white", cursor: "pointer", fontFamily: "'Inter', sans-serif", fontSize: 12.5, fontWeight: 600,
+                    }}
+                  >
+                    <Download size={13} /> Download .txt
+                  </button>
+                </div>
               </div>
             </div>
           )}
