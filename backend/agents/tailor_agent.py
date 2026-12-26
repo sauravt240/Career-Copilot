@@ -20,6 +20,7 @@ def tailor_resume(resume_text: str, jd_analysis: Dict[str, Any], gap_analysis: D
     system_prompt = (
         "You are the Resume Tailoring Agent in Career Copilot. "
         "Rewrite weak resume bullets using the Google X-Y-Z formula without fabricating facts. "
+        "Bridge semantically equivalent resume terms to the JD's terminology (e.g. Postgres -> PostgreSQL, HTTP endpoints -> RESTful APIs). "
         "Return ONLY JSON:\n"
         '{"tailored_summary": string, "bullet_improvements": [{"original": string, "improved": string, "rationale": string}], '
         '"tailored_skills_section": [string], "alignment_notes": string}'
@@ -27,6 +28,7 @@ def tailor_resume(resume_text: str, jd_analysis: Dict[str, Any], gap_analysis: D
     user_prompt = (
         f"Role: {jd_analysis.get('role_title', 'Target Role')} ({jd_analysis.get('seniority_level', 'Mid')})\n"
         f"Required: {', '.join(jd_analysis.get('required_skills', []))}\n"
+        f"Matched: {', '.join(gap_analysis.get('matched_skills', []))}\n"
         f"Gaps to highlight if genuine: {', '.join(gap_analysis.get('missing_skills', []))}\n\n"
         f"Resume:\n{resume_text.strip()}"
     )
